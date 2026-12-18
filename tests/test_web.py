@@ -1,0 +1,52 @@
+from fastapi.testclient import TestClient
+
+from smart_classroom.collector import SharedState
+from smart_classroom.models import Reading
+from smart_classroom.storage import Storage
+from smart_classroom.weather import WeatherClient
+from smart_classroom.web import create_app
+
+
+def make_client(tmp_path):
+    storage = Storage(tmp_path / "test.db")
+    state = SharedState()
+    weather = WeatherClient(52.52, 13.41)
+    return TestClient(create_app(storage, state, weather)), storage
+
+
+def test_health_and_index(tmp_path):
+    client, _ = make_client(tmp_path)
+    assert client.get("/health").json() == {"status": "ok"}
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Smart Classroom" in response.text
+
+
+def test_history_and_analysis(tmp_path):
+    import time
+
+    client, storage = make_client(tmp_path)
+    now = int(time.time())
+    storage.insert([Reading("dht22", "luftfeuchte", 60.0, ts=now - 60), Reading("dht22", "luftfeuchte", 70.0, ts=now)])
+    history = client.get("/api/history", params={"metric": "luftfeuchte", "hours": 1}).json()
+    assert len(history["points"]) == 2
+    analysis = client.get("/api/analysis", params={"metric": "luftfeuchte", "hours": 1}).json()
+    assert analysis["sensors"]["dht22"]["stats"]["mean"] == 65.0
+    assert analysis["sensors"]["dht22"]["share_above_red_pct"] == 50.0
+
+
+def test_unknown_metric_is_rejected(tmp_path):
+    client, _ = make_client(tmp_path)
+    assert client.get("/api/history", params={"metric": "co2"}).status_code == 400
+
+
+def test_thresholds_get_put_and_validation(tmp_path):
+    client, _ = make_client(tmp_path)
+    assert client.get("/api/thresholds").json()["humidity_red"] == 65.0
+    ok = client.put("/api/thresholds", json={"humidity_yellow": "50", "humidity_red": "60", "temp_min": 18,
+                                             "temp_yellow": 25, "temp_red": 28})
+    assert ok.status_code == 200
+    assert client.get("/api/thresholds").json()["humidity_yellow"] == 50.0
+    bad = client.put("/api/thresholds", json={"humidity_yellow": 70, "humidity_red": 60, "temp_min": 18,
+                                              "temp_yellow": 25, "temp_red": 28})
+    assert bad.status_code == 422
