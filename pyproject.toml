@@ -24,6 +24,7 @@ hardware = [
     "adafruit-circuitpython-bme280",
     "gpiozero",
     "rpi-lgpio",
+    "gpiod>=2.2.2,<3",  # Python-Anbindung für Blinka (DHT22, Pi 4 + Bookworm/Trixie)
 ]
 
 [dependency-groups]
