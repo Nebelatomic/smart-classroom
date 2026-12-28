@@ -7,6 +7,8 @@ publiziert die rohen Messwerte per MQTT.
 
 Der Pi läuft **headless** (ohne Bildschirm). Gesteuert wird er per SSH und über den Browser.
 
+> **Neu hier?** Die ausführliche Schritt-für-Schritt-Anleitung (Material, SD-Karte, Verkabelung, Tests) steht in [`docs/SCHRITT_FUER_SCHRITT.md`](docs/SCHRITT_FUER_SCHRITT.md).
+
 ---
 
 ## Inhalt
